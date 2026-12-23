@@ -29,6 +29,11 @@ from ..communication.protocol import (
 )
 from ..communication.serial_link import SerialLink
 from ..audio.volume import VolumeController
+
+# The HID report descriptor declares exactly 24 buttons, so pages beyond the
+# fourth have no gamepad input. Kept here so the label and any future guard
+# share one number.
+HID_PAGE_LIMIT = 4
 from ..config.model import (
     MAX_PAGES,
     icon_code,
@@ -355,7 +360,12 @@ class MainWindow(QMainWindow):
         self.sync_configuration()
 
     def _refresh_page(self) -> None:
-        self.page_label.setText(f"Page {self.page + 1} of {self.config.pages}")
+        # The HID report descriptor fixes the gamepad at 24 buttons, so only the
+        # first four pages reach games. Say so rather than leaving it implicit.
+        suffix = "" if self.page < HID_PAGE_LIMIT else "  ·  no gamepad input"
+        self.page_label.setText(
+            f"Page {self.page + 1} of {self.config.pages}{suffix}"
+        )
         self.grid.show_page(self.config.page_buttons(self.page))
         self.prev_button.setEnabled(self.page > 0)
         self.next_button.setEnabled(self.page < self.config.pages - 1)
