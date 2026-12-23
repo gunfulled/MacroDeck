@@ -1,0 +1,32 @@
+{
+    "device": "MacroDeck",
+    "version": 1,
+    "pages": 4,
+    "buttons_per_page": 6,
+    "buttons": [
+        {"id": 1, "label": "Button 1", "colour": "#315A86"},
+        {"id": 2, "label": "Button 2", "colour": "#315A86"},
+        {"id": 3, "label": "Button 3", "colour": "#315A86"},
+        {"id": 4, "label": "Button 4", "colour": "#315A86"},
+        {"id": 5, "label": "Button 5", "colour": "#315A86"},
+        {"id": 6, "label": "Button 6", "colour": "#315A86"},
+        {"id": 7, "label": "Button 7", "colour": "#315A86"},
+        {"id": 8, "label": "Button 8", "colour": "#315A86"},
+        {"id": 9, "label": "Button 9", "colour": "#315A86"},
+        {"id": 10, "label": "Button 10", "colour": "#315A86"},
+        {"id": 11, "label": "Button 11", "colour": "#315A86"},
+        {"id": 12, "label": "Button 12", "colour": "#315A86"},
+        {"id": 13, "label": "Button 13", "colour": "#315A86"},
+        {"id": 14, "label": "Button 14", "colour": "#315A86"},
+        {"id": 15, "label": "Button 15", "colour": "#315A86"},
+        {"id": 16, "label": "Button 16", "colour": "#315A86"},
+        {"id": 17, "label": "Button 17", "colour": "#315A86"},
+        {"id": 18, "label": "Button 18", "colour": "#315A86"},
+        {"id": 19, "label": "Button 19", "colour": "#315A86"},
+        {"id": 20, "label": "Button 20", "colour": "#315A86"},
+        {"id": 21, "label": "Button 21", "colour": "#315A86"},
+        {"id": 22, "label": "Button 22", "colour": "#315A86"},
+        {"id": 23, "label": "Button 23", "colour": "#315A86"},
+        {"id": 24, "label": "Button 24", "colour": "#315A86"}
+    ]
+}

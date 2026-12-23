@@ -1,0 +1,4 @@
+# Runtime dependencies, pinned so a build today and a build in six months
+# contain the same Qt and serial stack.
+PySide6==6.12.1
+pyserial==3.5
