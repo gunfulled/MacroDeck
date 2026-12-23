@@ -1,10 +1,15 @@
 import os
-import pty
 import select
 import threading
 import time
-import tty
 import unittest
+
+try:
+    import pty
+    import tty
+except ImportError:  # Windows has no pty/tty/termios
+    pty = None
+    tty = None
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,6 +17,8 @@ from PySide6.QtWidgets import QApplication
 
 from app.communication.protocol import ButtonEvent, ReadyEvent, encode_sync
 from app.communication.serial_link import SerialLink, _DetectWorker, probe_port
+
+requires_pty = unittest.skipIf(pty is None, "pty is not available on this platform")
 
 
 class FakeArduino(threading.Thread):
@@ -82,6 +89,7 @@ def pump(app, seconds: float, predicate=None) -> bool:
     return bool(predicate and predicate())
 
 
+@requires_pty
 class SerialLinkTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

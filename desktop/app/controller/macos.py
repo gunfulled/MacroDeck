@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import sys
 import threading
 
 from .base import GamepadUnavailable, VirtualGamepad
@@ -58,8 +59,26 @@ REPORT_DESCRIPTOR = bytes(
 
 REPORT_LENGTH = 4
 
-_cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
-_iokit = ctypes.CDLL(ctypes.util.find_library("IOKit"))
+def _load(name: str):
+    """Load a framework, or return None when it is not present.
+
+    Importing this module must never fail: manager.py probes it on every
+    platform, and on Windows ctypes.util.find_library returns None, which
+    CDLL rejects with a TypeError.
+    """
+    if sys.platform != "darwin":
+        return None
+    path = ctypes.util.find_library(name)
+    if not path:
+        return None
+    try:
+        return ctypes.CDLL(path)
+    except OSError:
+        return None
+
+
+_cf = _load("CoreFoundation")
+_iokit = _load("IOKit")
 
 CFIndex = ctypes.c_long
 CFTypeRef = ctypes.c_void_p
@@ -73,33 +92,37 @@ CFRunLoopMode = ctypes.c_void_p
 kCFAllocatorDefault = CFAllocatorRef(0)
 kCFStringEncodingUTF8 = 0x08000100
 kCFNumberSInt32Type = 3
-_kCFRunLoopDefaultMode = CFRunLoopMode.in_dll(_cf, "kCFRunLoopDefaultMode")
 
-_cf.CFStringCreateWithCString.restype = CFStringRef
-_cf.CFStringCreateWithCString.argtypes = [CFAllocatorRef, ctypes.c_char_p, ctypes.c_uint32]
-_cf.CFNumberCreate.restype = ctypes.c_void_p
-_cf.CFNumberCreate.argtypes = [CFAllocatorRef, ctypes.c_int, ctypes.c_void_p]
-_cf.CFDataCreate.restype = CFDataRef
-_cf.CFDataCreate.argtypes = [CFAllocatorRef, ctypes.c_char_p, CFIndex]
-_cf.CFDictionaryCreate.restype = CFDictionaryRef
-_cf.CFDictionaryCreate.argtypes = [
-    CFAllocatorRef,
-    ctypes.POINTER(ctypes.c_void_p),
-    ctypes.POINTER(ctypes.c_void_p),
-    CFIndex,
-    ctypes.c_void_p,
-    ctypes.c_void_p,
-]
-_cf.CFRelease.argtypes = [CFTypeRef]
-_cf.CFRunLoopGetCurrent.restype = CFRunLoopRef
-_cf.CFRunLoopRun.argtypes = []
-_cf.CFRunLoopStop.argtypes = [CFRunLoopRef]
+_kCFRunLoopDefaultMode = None
 
-_iokit.IOHIDUserDeviceCreate.restype = ctypes.c_void_p
-_iokit.IOHIDUserDeviceCreate.argtypes = [CFAllocatorRef, CFDictionaryRef]
-_iokit.IOHIDUserDeviceScheduleWithRunLoop.argtypes = [ctypes.c_void_p, CFRunLoopRef, CFRunLoopMode]
-_iokit.IOHIDUserDeviceUnscheduleFromRunLoop.argtypes = [ctypes.c_void_p, CFRunLoopRef, CFRunLoopMode]
-_iokit.IOHIDUserDeviceHandleReport.restype = ctypes.c_bool
+if _cf is not None and _iokit is not None:
+    _kCFRunLoopDefaultMode = CFRunLoopMode.in_dll(_cf, "kCFRunLoopDefaultMode")
+
+    _cf.CFStringCreateWithCString.restype = CFStringRef
+    _cf.CFStringCreateWithCString.argtypes = [CFAllocatorRef, ctypes.c_char_p, ctypes.c_uint32]
+    _cf.CFNumberCreate.restype = ctypes.c_void_p
+    _cf.CFNumberCreate.argtypes = [CFAllocatorRef, ctypes.c_int, ctypes.c_void_p]
+    _cf.CFDataCreate.restype = CFDataRef
+    _cf.CFDataCreate.argtypes = [CFAllocatorRef, ctypes.c_char_p, CFIndex]
+    _cf.CFDictionaryCreate.restype = CFDictionaryRef
+    _cf.CFDictionaryCreate.argtypes = [
+        CFAllocatorRef,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        CFIndex,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    _cf.CFRelease.argtypes = [CFTypeRef]
+    _cf.CFRunLoopGetCurrent.restype = CFRunLoopRef
+    _cf.CFRunLoopRun.argtypes = []
+    _cf.CFRunLoopStop.argtypes = [CFRunLoopRef]
+
+    _iokit.IOHIDUserDeviceCreate.restype = ctypes.c_void_p
+    _iokit.IOHIDUserDeviceCreate.argtypes = [CFAllocatorRef, CFDictionaryRef]
+    _iokit.IOHIDUserDeviceScheduleWithRunLoop.argtypes = [ctypes.c_void_p, CFRunLoopRef, CFRunLoopMode]
+    _iokit.IOHIDUserDeviceUnscheduleFromRunLoop.argtypes = [ctypes.c_void_p, CFRunLoopRef, CFRunLoopMode]
+    _iokit.IOHIDUserDeviceHandleReport.restype = ctypes.c_bool
 _iokit.IOHIDUserDeviceHandleReport.argtypes = [ctypes.c_void_p, ctypes.c_char_p, CFIndex]
 
 
@@ -157,6 +180,8 @@ def _create_device() -> tuple[int | None, list[int]]:
 
 def entitlement_available() -> bool:
     """True when this process can actually create a virtual HID device."""
+    if _cf is None or _iokit is None:
+        return False
     device, owned = _create_device()
     if device:
         _cf.CFRelease(device)

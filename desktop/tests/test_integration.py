@@ -6,6 +6,11 @@ import time
 import unittest
 from pathlib import Path
 
+try:
+    import pty  # noqa: F401
+except ImportError:  # Windows has no pty
+    pty = None
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
@@ -32,6 +37,7 @@ def pump(app, seconds, predicate=None):
     return bool(predicate and predicate())
 
 
+@unittest.skipIf(pty is None, "pty is not available on this platform")
 class IntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

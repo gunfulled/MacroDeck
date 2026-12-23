@@ -20,12 +20,17 @@ It prints the device path to open in the app, then accepts commands on stdin:
 from __future__ import annotations
 
 import os
-import pty
 import select
 import sys
 import threading
 import time
-import tty
+
+try:
+    import pty
+    import tty
+except ImportError:  # Windows has no pty/tty/termios
+    pty = None
+    tty = None
 
 FIRMWARE = "1.1.0-sim"
 BUTTON_COUNT = 24
@@ -38,6 +43,8 @@ class SimulatedDeck:
     """Speaks the MacroDeck protocol over a pty."""
 
     def __init__(self) -> None:
+        if pty is None or tty is None:
+            raise RuntimeError("the simulator needs pty, which this platform lacks")
         self.master, self.slave = pty.openpty()
         tty.setraw(self.slave)
         self.path = os.ttyname(self.slave)
