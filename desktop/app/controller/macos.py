@@ -123,7 +123,7 @@ if _cf is not None and _iokit is not None:
     _iokit.IOHIDUserDeviceScheduleWithRunLoop.argtypes = [ctypes.c_void_p, CFRunLoopRef, CFRunLoopMode]
     _iokit.IOHIDUserDeviceUnscheduleFromRunLoop.argtypes = [ctypes.c_void_p, CFRunLoopRef, CFRunLoopMode]
     _iokit.IOHIDUserDeviceHandleReport.restype = ctypes.c_bool
-_iokit.IOHIDUserDeviceHandleReport.argtypes = [ctypes.c_void_p, ctypes.c_char_p, CFIndex]
+    _iokit.IOHIDUserDeviceHandleReport.argtypes = [ctypes.c_void_p, ctypes.c_char_p, CFIndex]
 
 
 def _cfstring(text: str) -> CFStringRef:
