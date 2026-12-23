@@ -1471,6 +1471,10 @@ void processSerial() {
 
       if (!serialOverflow && serialIndex > 0) {
         processCommand(serialBuffer);
+      } else if (serialOverflow) {
+        // Say so rather than dropping the line silently, so a truncated
+        // command is visible instead of looking like a dead device.
+        Serial.println("ERR|OVERFLOW");
       }
 
       serialIndex = 0;
