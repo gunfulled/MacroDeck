@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# PyInstaller output
+desktop/build/
+desktop/dist/
+*.spec.bak
+
+# Arduino build output and fetched libraries
+arduino/MacroDeckR4/build/
+arduino/MacroDeckR4/.libraries/
+arduino/**/build/
+*.hex
+*.elf
+*.bin
+*.map
+
+# macOS
+.DS_Store
+._*
+*.dSYM/
+
+# Windows
+Thumbs.db
+desktop/installer_output/
+
+# Local configuration and logs
+*.log
+config/local_config.json
+/tmp/

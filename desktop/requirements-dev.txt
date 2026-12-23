@@ -1,0 +1,8 @@
+# Development and test dependencies. Not bundled into the app.
+-r requirements.txt
+
+# Builds the .app / .exe
+pyinstaller==6.16.0
+
+# Reads the live HID gamepad report from the host in tests/test_hid_report.py
+hidapi==0.16.0

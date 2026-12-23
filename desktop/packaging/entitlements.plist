@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+        Required for the virtual gamepad. Apple grants this per application
+        through Capability Requests; it cannot be self-signed. Without it
+        IOHIDUserDeviceCreate returns NULL and the app reports that instead of
+        falling back to keyboard input.
+
+        The build script only applies this file when MACRODECK_SIGN_IDENTITY is
+        set to a Developer ID identity that carries the entitlement.
+    -->
+    <key>com.apple.developer.hid.virtual.device</key>
+    <true/>
+
+    <!-- PyInstaller's bootloader needs these to run unsigned Python code. -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>
