@@ -1,5 +1,8 @@
 # MacroDeck architecture
 
+Supported hardware: **Arduino Uno R4 WiFi** only. The Uno R3 sketch is kept for
+reference and is not maintained; it cannot provide the HID gamepad.
+
 ## Layers
 
 ```

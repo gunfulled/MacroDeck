@@ -1,20 +1,27 @@
 # MacroDeck
 
-A 24-button touchscreen macro pad: an Arduino Uno R3 with a Duinotech XC4630
-2.5-inch shield draws the buttons and reports touches over USB serial, and a
-PySide6 desktop application stores the configuration and turns each touch into a
-**game-controller button**, not a keyboard shortcut.
+A 24-button touchscreen macro pad: an **Arduino Uno R4 WiFi** with a Duinotech
+XC4630 2.5-inch shield draws the buttons and reports touches over USB serial, and
+a PySide6 desktop application stores the configuration and turns each touch into
+a **game-controller button**, not a keyboard shortcut.
+
+> **Supported hardware: Arduino Uno R4 WiFi only.**
+> The Uno R3 (ATmega328P) is **not** actively supported. The R3 sketch in
+> `arduino/MacroDeck/` is kept for reference and still compiles, but it receives
+> no fixes, no new features and no testing, and it cannot provide the HID
+> gamepad. Use the R4.
 
 ## Status
 
 | Component | State |
 |---|---|
-| Arduino firmware (24 buttons, 4 pages, serial protocol) | Written, compiles for `arduino:avr:uno` (75% flash, 54% RAM). Not yet run on hardware. |
-| Serial protocol and transport | Written, covered by tests against a pseudo-terminal. Not yet run against the real Uno. |
+| Arduino firmware, R4 WiFi (24 buttons, dynamic pages, HID gamepad, volume fader) | Written, compiles for `arduino:renesas_uno:unor4wifi` (37% flash, 32% RAM). Flashed and exercised on hardware. |
+| Arduino firmware, R3 | Reference only. Not supported, not tested. |
+| Serial protocol and transport | Written, covered by tests against a pseudo-terminal, and exercised against the real R4. |
 | JSON configuration | Written, tested. |
 | Desktop application (dashboard, editor, tester, settings) | Written, smoke-tested headless. Not yet driven by hand. |
 | Device simulator | Written. Drives the full stack in `test_integration.py`. |
-| Packaging | `MacroDeck.app` builds and launches (98 MB). Unsigned. |
+| Packaging | `MacroDeck.app` builds and launches. Unsigned. Windows exe and installer build in CI. |
 | Diagnostics (`tools/doctor.py`) | Written and run. |
 | Virtual gamepad — macOS | IOHIDUserDevice backend implemented. Blocked until Apple grants `com.apple.developer.hid.virtual.device`. |
 | Virtual gamepad — Windows | **Not implemented, not tested.** |
@@ -50,12 +57,20 @@ never falls back to keyboard or mouse input.
 
 ## Hardware
 
-- Arduino Uno R3 (ATmega328P, ATmega16U2 USB bridge, stock firmware untouched)
+- **Arduino Uno R4 WiFi** (RA4M1, native USB, HID gamepad over the same cable)
 - Duinotech/Jaycar XC4630 2.5-inch 320x240 resistive touchscreen shield
 - USB cable
 
-No DFU, no LUFA, no custom USB descriptors. The Uno's existing USB serial is the
-only transport.
+The R4 is required because it exposes a composite USB device: CDC serial for the
+desktop app plus a 24-button HID gamepad for games, on one cable and with no
+driver, no entitlement and no second board.
+
+**The Uno R3 is not supported.** It has no native USB, so it cannot present a HID
+gamepad, and its 2 KB of RAM cannot hold the page cache. The R3 sketch is kept
+only as a reference.
+
+No DFU, no LUFA, no custom USB descriptors on the R3's ATmega16U2. The R4's
+existing USB stack is the only transport.
 
 ## Layout
 
@@ -142,15 +157,31 @@ powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 
 ## Firmware
 
-Open `arduino/MacroDeck/MacroDeck.ino` in Arduino IDE, select **Arduino Uno** and
-the board's port, and upload. Or from a terminal:
+The supported sketch is `arduino/MacroDeckR4/MacroDeckR4.ino`, built for
+`arduino:renesas_uno:unor4wifi`. Build and flash with verification:
+
+```bash
+cd arduino/MacroDeckR4
+./flash.sh
+```
+
+`flash.sh` compiles, uploads with retries, then checks the board answers over
+serial. Quit the desktop app first — it holds the serial port open.
+
+The R4 needs the slviajero MCUFRIEND_kbv fork, which `build.sh` fetches into
+`.libraries/` automatically; the stock library has no RA4M1 support and fails
+with `#error MCU unsupported`.
+
+### Uno R3 (unsupported)
+
+`arduino/MacroDeck/MacroDeck.ino` is kept for reference only. It compiles for
+`arduino:avr:uno` but is not maintained, not tested, and cannot provide the HID
+gamepad:
 
 ```bash
 "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" \
   compile --fqbn arduino:avr:uno arduino/MacroDeck
 ```
-
-Required libraries: MCUFRIEND_kbv, Adafruit GFX, Adafruit TouchScreen.
 
 If the display stays white, enable `SUPPORT_8230` in `MCUFRIEND_kbv.cpp` as the
 Jaycar manual describes, then restart the IDE. If touch is offset, adjust
