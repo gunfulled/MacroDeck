@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
 from app.communication.protocol import ButtonEvent, ReadyEvent, encode_sync
-from app.communication.serial_link import SerialLink, probe_port
+from app.communication.serial_link import SerialLink, _DetectWorker, probe_port
 
 
 class FakeArduino(threading.Thread):
@@ -164,6 +164,35 @@ class SerialLinkTests(unittest.TestCase):
         self.assertTrue(pump(self.app, 3.0, lambda: self.link.is_connected))
         self.link.disconnect()
         self.assertFalse(self.link.is_connected)
+
+    def test_late_scan_finished_does_not_clear_current_detector(self):
+        """A superseded scan finishing late must not touch the newer detector.
+
+        Clearing it deleted a running QThread, which aborted the process with
+        "QThread: Destroyed while thread is still running".
+        """
+        superseded = _DetectWorker([])
+        current = _DetectWorker([])
+        self.link._detector = current
+
+        self.link._on_scan_finished(superseded)
+
+        self.assertIs(self.link._detector, current)
+        self.link._detector = None
+        superseded.wait(1000)
+
+    def test_current_scan_finished_clears_detector(self):
+        current = _DetectWorker([])
+        self.link._detector = current
+
+        self.link._on_scan_finished(current)
+
+        self.assertIsNone(self.link._detector)
+
+    def test_scan_finished_without_detector_is_safe(self):
+        self.link._detector = None
+        self.link._on_scan_finished(None)
+        self.assertIsNone(self.link._detector)
 
 
 if __name__ == "__main__":

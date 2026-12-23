@@ -155,14 +155,20 @@ class _DetectWorker(QThread):
         self.devices = devices
 
     def run(self) -> None:
-        for device in self.devices:
-            if self.isInterruptionRequested():
-                break
-            ready = probe_port(device, should_stop=self.isInterruptionRequested)
-            if ready is not None:
-                self.found.emit(device, ready)
-                return
-        self.finished_scan.emit()
+        try:
+            for device in self.devices:
+                if self.isInterruptionRequested():
+                    break
+                ready = probe_port(device, should_stop=self.isInterruptionRequested)
+                if ready is not None:
+                    self.found.emit(device, ready)
+                    return
+        finally:
+            # Always report completion, including the early return above.
+            # Without this the owner keeps a finished thread alive and the next
+            # scan replaces it, which can destroy a QThread that is still
+            # stopping and abort the process.
+            self.finished_scan.emit()
 
 
 class SerialLink(QObject):
@@ -213,8 +219,19 @@ class SerialLink(QObject):
             self._scan_timer.stop()
 
     def start_detection(self) -> None:
-        if self.is_connected or (self._detector and self._detector.isRunning()):
+        if self.is_connected:
             return
+
+        detector = self._detector
+        if detector is not None:
+            if detector.isRunning():
+                return
+            # Retire the finished thread before replacing it. Dropping the last
+            # reference to a QThread that has not fully stopped aborts the
+            # process with "Destroyed while thread is still running".
+            self._detector = None
+            detector.wait(1000)
+            detector.deleteLater()
 
         devices = [p.device for p in list_ports()]
         if not devices:
@@ -222,17 +239,33 @@ class SerialLink(QObject):
 
         self._detector = _DetectWorker(devices)
         self._detector.found.connect(self._on_detected)
-        self._detector.finished_scan.connect(self._on_scan_finished)
+        # Bind the completion signal to this exact worker. A late signal from a
+        # superseded scan must not clear or delete the newer, running one.
+        self._detector.finished_scan.connect(
+            lambda d=self._detector: self._on_scan_finished(d)
+        )
         self._detector.start()
 
     def _on_detected(self, device: str, ready: object) -> None:
         self.log.emit(f"detected MacroDeck on {device}")
         self.connect_port(device, ready)
 
-    def _on_scan_finished(self) -> None:
-        if self._detector:
-            self._detector.deleteLater()
-            self._detector = None
+    def _on_scan_finished(self, detector: "_DetectWorker | None" = None) -> None:
+        if detector is None:
+            detector = self._detector
+        if detector is None:
+            return
+
+        if detector is not self._detector:
+            # Superseded by a newer scan. Retire this one, but leave the
+            # current detector alone: deleting a running QThread aborts.
+            detector.wait(1000)
+            detector.deleteLater()
+            return
+
+        self._detector = None
+        detector.wait(1000)
+        detector.deleteLater()
 
     def connect_port(self, device: str, ready: object | None = None) -> None:
         self.disconnect(notify=False)
