@@ -27,6 +27,8 @@ class SettingsPage(QWidget):
     refresh_requested = Signal()
     auto_connect_changed = Signal(bool)
     baud_changed = Signal(int)
+    export_requested = Signal()
+    import_requested = Signal()
 
     def __init__(self, config_path: Path, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -108,6 +110,19 @@ class SettingsPage(QWidget):
         grid.addWidget(self.backend_label, 1, 1)
         grid.setColumnStretch(1, 1)
         info_layout.addLayout(grid)
+
+        backup_row = QHBoxLayout()
+        backup_row.setSpacing(8)
+        self.export_button = QPushButton("Export configuration")
+        self.export_button.setObjectName("Ghost")
+        self.export_button.clicked.connect(self.export_requested.emit)
+        backup_row.addWidget(self.export_button)
+        self.import_button = QPushButton("Import configuration")
+        self.import_button.setObjectName("Ghost")
+        self.import_button.clicked.connect(self.import_requested.emit)
+        backup_row.addWidget(self.import_button)
+        backup_row.addStretch(1)
+        info_layout.addLayout(backup_row)
 
         layout.addWidget(info_card)
         layout.addStretch(1)

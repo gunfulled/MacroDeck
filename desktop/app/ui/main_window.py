@@ -6,9 +6,11 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QTabWidget,
@@ -192,6 +194,8 @@ class MainWindow(QMainWindow):
         self.settings.refresh_requested.connect(lambda: self.settings.refresh_ports())
         self.settings.auto_connect_changed.connect(self.link.set_auto_connect)
         self.settings.baud_changed.connect(self.link.set_baud)
+        self.settings.export_requested.connect(self.export_configuration)
+        self.settings.import_requested.connect(self.import_configuration)
 
     def _connect_controller(self) -> None:
         if not self.controller.connect():
@@ -358,6 +362,39 @@ class MainWindow(QMainWindow):
     def _save_and_sync(self) -> None:
         save_config(self.config_path, self.config)
         self.sync_configuration()
+
+    def export_configuration(self) -> None:
+        target, _ = QFileDialog.getSaveFileName(
+            self, "Export configuration", "macrodeck-config.json", "JSON (*.json)"
+        )
+        if not target:
+            return
+        try:
+            save_config(Path(target), self.config)
+        except OSError as error:
+            QMessageBox.warning(self, "Export failed", str(error))
+            return
+        self.statusBar().showMessage(f"Exported to {target}", 6000)
+
+    def import_configuration(self) -> None:
+        source, _ = QFileDialog.getOpenFileName(
+            self, "Import configuration", "", "JSON (*.json)"
+        )
+        if not source:
+            return
+
+        loaded, warnings = load_config(Path(source))
+        self.config = loaded
+        self.page = 0
+        save_config(self.config_path, self.config)
+        self._refresh_page()
+        self.editor.load(self.config.button(self.config.page_buttons(0)[0].id))
+        self.sync_configuration()
+
+        message = f"Imported {source}"
+        if warnings:
+            message += f"  ·  {len(warnings)} warning(s)"
+        self.statusBar().showMessage(message, 8000)
 
     def _refresh_page(self) -> None:
         # The HID report descriptor fixes the gamepad at 24 buttons, so only the
