@@ -384,7 +384,7 @@ void drawHeader() {
   tft.setFont(&FreeSansBold9pt7b);
   tft.setTextColor(0xFFFF);
   tft.setCursor(12, 20);
-  tft.print("fw. 26w52a");
+  tft.print(".../---/...");
 
   char pageText[8];
   snprintf(pageText, sizeof(pageText), "%u/%u",
