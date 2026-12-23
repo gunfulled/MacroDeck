@@ -384,7 +384,8 @@ void drawHeader() {
   tft.setFont(&FreeSansBold9pt7b);
   tft.setTextColor(0xFFFF);
   tft.setCursor(12, 20);
-  tft.print(".../---/...");
+  tft.print("fw ");
+  tft.print(FIRMWARE_VERSION);
 
   char pageText[8];
   snprintf(pageText, sizeof(pageText), "%u/%u",
