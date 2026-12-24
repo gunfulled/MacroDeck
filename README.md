@@ -27,7 +27,7 @@ a **game-controller button**, not a keyboard shortcut.
 | Device simulator | Written. Drives the full stack in `test_integration.py`. |
 | Packaging | `MacroDeck.app` builds and launches. Unsigned. Windows exe and installer build in CI. |
 | Diagnostics (`tools/doctor.py`) | Written and run. |
-| Virtual gamepad — macOS | IOHIDUserDevice backend implemented. Blocked until Apple grants `com.apple.developer.hid.virtual.device`. |
+| Virtual gamepad — macOS | **Working via the R4 firmware**: a real 24-button HID game pad enumerates over USB, verified live. The Python `IOHIDUserDevice` backend is an optional second path and needs Apple's entitlement. |
 | Virtual gamepad — Windows | **Not implemented, not tested.** |
 | Packaging | `MacroDeck.app` builds and launches. Unsigned. |
 
@@ -35,29 +35,56 @@ a **game-controller button**, not a keyboard shortcut.
 
 This is the requirement that decides the project, so it is stated plainly.
 
-**macOS: implemented, blocked on one Apple entitlement.** `app/controller/macos.py`
-is a real backend: it builds a 24-button HID gamepad report descriptor, creates
-the device with `IOHIDUserDeviceCreate`, schedules it on a CFRunLoop thread and
-pushes input reports with `IOHIDUserDeviceHandleReport`. It only works when the
-process carries the restricted entitlement
-`com.apple.developer.hid.virtual.device`. Verified on this machine (macOS 27.2.1,
-arm64): without it the call returns `NULL`, and the backend reports exactly that.
+**macOS: working, via the firmware.** The R4 WiFi presents a composite USB
+device: CDC serial for the desktop app plus a 24-button HID gamepad for games, on
+one cable, with no driver, no entitlement and no second board. The descriptor is
+declared in `arduino/MacroDeckR4/MacroDeckR4.ino` and appended from a global
+constructor, because USB starts before `setup()` on the R4.
+
+Verified live on this machine (macOS 27.3.0, arm64) with the board connected:
+
+```
+Product            = "MacroDeck R4"
+Transport          = "USB"
+VendorID           = 9025   (0x2341, Arduino)
+ProductID          = 109    (0x006D)
+PrimaryUsagePage   = 1
+PrimaryUsage       = 5      (Game Pad)
+MaxInputReportSize = 4      (24 button bits + 8 bits padding)
+ReportDescriptor   = 05 01 09 05 a1 01 05 09 19 01 29 18
+                     15 00 25 01 75 01 95 18 81 02
+                     95 08 81 03 c0
+```
+
+That is a real `IOHIDDevice` of usage Game Pad, so games and Discord see a
+controller. This is the path that works and it needs nothing from Apple.
+
+**macOS: the Python backend is the blocked alternative.** `app/controller/macos.py`
+creates a *second*, software-only virtual device with `IOHIDUserDeviceCreate`,
+schedules it on a CFRunLoop thread and pushes reports with
+`IOHIDUserDeviceHandleReport`. It only works when the process carries the
+restricted entitlement `com.apple.developer.hid.virtual.device`. Verified on this
+machine: without it the call returns `NULL`, and the backend reports exactly that.
 The alternatives are a DriverKit system extension carrying the same restricted
-entitlements, or a kext, which is not viable on Apple Silicon. All of them need
-an Apple Developer Program membership and Apple approval. Apple's GameController
+entitlements, or a kext, which is not viable on Apple Silicon. All of them need an
+Apple Developer Program membership and Apple approval. Apple's GameController
 framework also filters virtual devices, so even an entitled device reaches
 SDL/IOKit consumers rather than every game. No code change is needed once the
-entitlement is granted.
+entitlement is granted. **This path is optional** — the firmware already provides
+the gamepad, so the entitlement is only needed if you want a second virtual device
+driven from Python.
 
 **Windows: possible, not yet built.** 24 independent buttons cannot be expressed
 in XInput (14 buttons maximum), so the target is a HID gamepad. HIDMaestro is the
 maintained, user-mode (UMDF2) option and its `HidDescriptorBuilder.AddButtons(24)`
 declares exactly this device. ViGEmBus is retired and vJoy is DirectInput-only
-and unmaintained.
+and unmaintained. On Windows the R4's own HID gamepad is the simpler route, for
+the same reason as macOS.
 
 The application therefore ships a `VirtualGamepad` interface with one backend per
-platform. On macOS the backend reports the limitation and refuses to connect. It
-never falls back to keyboard or mouse input.
+platform. On macOS the Python backend reports the limitation and refuses to
+connect; the firmware gamepad is unaffected and keeps working. It never falls back
+to keyboard or mouse input.
 
 ## Hardware
 
