@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 DESKTOP = Path(SPECPATH).parent
+ROOT = DESKTOP.parent
 ICON = DESKTOP / "packaging" / "MacroDeck.icns"
 ICON_WIN = DESKTOP / "packaging" / "MacroDeck.ico"
 
@@ -28,7 +29,12 @@ a = Analysis(
     [str(DESKTOP / "main.py")],
     pathex=[str(DESKTOP)],
     binaries=[],
-    datas=[],
+    datas=[
+        # Licence texts must travel with the binary.
+        (str(ROOT / "LICENSE"), "."),
+        (str(ROOT / "THIRD-PARTY-NOTICES.md"), "."),
+        (str(ROOT / "LICENSES"), "LICENSES"),
+    ],
     hiddenimports=[
         "app",
         "app.audio",

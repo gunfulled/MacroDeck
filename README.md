@@ -338,3 +338,8 @@ Qt/PySide6 (LGPL-3.0), pyserial (BSD), the Arduino `renesas_uno` core (MIT), and
 MCUFRIEND_kbv with Adafruit GFX and TouchScreen (BSD). PyInstaller is GPLv2 with
 an exception that permits building non-free programs, so it does not affect the
 bundle's licence.
+
+Per-component copyrights, versions and full licence texts are in
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md), with the texts themselves in
+[`LICENSES/`](LICENSES). Both ship inside the macOS bundle and the Windows
+installer.
