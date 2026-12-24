@@ -5,7 +5,10 @@ XC4630 2.5-inch shield draws the buttons and reports touches over USB serial, an
 a PySide6 desktop application stores the configuration and turns each touch into
 a **game-controller button**, not a keyboard shortcut.
 
-> **Supported hardware: Arduino Uno R4 WiFi only.**
+> **Supported hardware: Arduino Uno R4 WiFi, and Uno R4 Minima with a caveat.**
+> The R4 WiFi is the tested target. The R4 Minima compiles and its HID gamepad
+> works, but it enumerates as `UNO R4 Minima` rather than `MacroDeck R4` — see
+> [Uno R4 Minima](#uno-r4-minima-supported-with-a-caveat).
 > The Uno R3 (ATmega328P) is **not** actively supported. The R3 sketch in
 > `arduino/MacroDeck/` is kept for reference and still compiles, but it receives
 > no fixes, no new features and no testing, and it cannot provide the HID
@@ -16,6 +19,7 @@ a **game-controller button**, not a keyboard shortcut.
 | Component | State |
 |---|---|
 | Arduino firmware, R4 WiFi (24 buttons, dynamic pages, HID gamepad, volume fader) | Written, compiles for `arduino:renesas_uno:unor4wifi` (37% flash, 32% RAM). Flashed and exercised on hardware. |
+| Arduino firmware, R4 Minima | Compiles for `arduino:renesas_uno:minima` (35% flash, 20% RAM). HID symbols present in the ELF. Not flashed — no Minima on hand. USB name is wrong; see below. |
 | Arduino firmware, R3 | Reference only. Not supported, not tested. |
 | Serial protocol and transport | Written, covered by tests against a pseudo-terminal, and exercised against the real R4. |
 | JSON configuration | Written, tested. |
@@ -57,7 +61,8 @@ never falls back to keyboard or mouse input.
 
 ## Hardware
 
-- **Arduino Uno R4 WiFi** (RA4M1, native USB, HID gamepad over the same cable)
+- **Arduino Uno R4 WiFi** (RA4M1, native USB, HID gamepad over the same cable) — the tested target
+- **Arduino Uno R4 Minima** (same RA4M1 and native USB) — supported, with the USB-name caveat below
 - Duinotech/Jaycar XC4630 2.5-inch 320x240 resistive touchscreen shield
 - USB cable
 
@@ -171,6 +176,54 @@ serial. Quit the desktop app first — it holds the serial port open.
 The R4 needs the slviajero MCUFRIEND_kbv fork, which `build.sh` fetches into
 `.libraries/` automatically; the stock library has no RA4M1 support and fails
 with `#error MCU unsupported`.
+
+### Uno R4 Minima (supported, with a caveat)
+
+The same sketch builds for the Minima:
+
+```bash
+cd arduino/MacroDeckR4
+./build.sh minima
+```
+
+It uses less of both memories than the WiFi build because there is no WiFi stack
+to link:
+
+| Target | Flash | RAM |
+|---|---|---|
+| `unor4wifi` | 98,312 B (37%) | 10,560 B (32%) |
+| `minima` | 93,572 B (35%) | 6,556 B (20%) |
+
+The sketch has no WiFi or LED-matrix dependency, both boards share the RA4M1 and
+its native USB, and EEPROM length is queried at runtime from the same 8 KB data
+flash, so the 48-page limit holds. The HID symbols (`sendHidReport`,
+`setHidButton`, `HID()`) are present in the Minima ELF.
+
+**Caveat: the USB device enumerates as `UNO R4 Minima`, not `MacroDeck R4`.**
+This is a defect in the Arduino core, not in this repo. `build.sh` force-includes
+`usb_name.h` to set `USB_NAME "MacroDeck R4"`, but the two variants guard that
+define differently:
+
+```c
+// variants/UNOWIFIR4/pins_arduino.h
+#ifndef USB_NAME
+#define USB_NAME          "UNO R4 WiFi"
+#endif
+
+// variants/MINIMA/pins_arduino.h
+#define USB_NAME          "UNO R4 Minima"     // no #ifndef guard
+```
+
+On the Minima the unguarded define overwrites the override when
+`pins_arduino.h` is included afterwards. No warning is emitted, so the build
+looks clean. Confirmed by inspecting the ELF, which contains `UNO R4 Minima` and
+not `MacroDeck R4`.
+
+To fix it, add the `#ifndef` guard to the core's `MINIMA/pins_arduino.h`. That is
+a change outside this repository and an Arduino core update will wipe it.
+
+`flash.sh` targets the WiFi board only; for a Minima, upload the `build/`
+directory with `arduino-cli` and `--fqbn arduino:renesas_uno:minima`.
 
 ### Uno R3 (unsupported)
 
