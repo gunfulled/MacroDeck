@@ -5,9 +5,9 @@ XC4630 2.5-inch shield draws the buttons and reports touches over USB serial, an
 a PySide6 desktop application stores the configuration and turns each touch into
 a **game-controller button**, not a keyboard shortcut.
 
-> **Supported hardware: Arduino Uno R4 WiFi, and Uno R4 Minima with a caveat.**
+> **Supported hardware: Arduino Uno R4 WiFi, and Uno R4 Minima.**
 > The R4 WiFi is the tested target. The R4 Minima compiles and its HID gamepad
-> works, but it enumerates as `UNO R4 Minima` rather than `MacroDeck R4` — see
+> works; its USB name needs a one-line core patch — see
 > [Uno R4 Minima](#uno-r4-minima-supported-with-a-caveat).
 > The Uno R3 (ATmega328P) is **not** actively supported. The R3 sketch in
 > `arduino/MacroDeck/` is kept for reference and still compiles, but it receives
@@ -19,7 +19,7 @@ a **game-controller button**, not a keyboard shortcut.
 | Component | State |
 |---|---|
 | Arduino firmware, R4 WiFi (24 buttons, dynamic pages, HID gamepad, volume fader) | Written, compiles for `arduino:renesas_uno:unor4wifi` (37% flash, 32% RAM). Flashed and exercised on hardware. |
-| Arduino firmware, R4 Minima | Compiles for `arduino:renesas_uno:minima` (35% flash, 20% RAM). HID symbols present in the ELF. Not flashed — no Minima on hand. USB name is wrong; see below. |
+| Arduino firmware, R4 Minima | Compiles for `arduino:renesas_uno:minima` (35% flash, 20% RAM). HID symbols present in the ELF. Not flashed — no Minima on hand. USB name needs `patch_minima.sh`; see below. |
 | Arduino firmware, R3 | Reference only. Not supported, not tested. |
 | Serial protocol and transport | Written, covered by tests against a pseudo-terminal, and exercised against the real R4. |
 | JSON configuration | Written, tested. |
@@ -199,10 +199,9 @@ its native USB, and EEPROM length is queried at runtime from the same 8 KB data
 flash, so the 48-page limit holds. The HID symbols (`sendHidReport`,
 `setHidButton`, `HID()`) are present in the Minima ELF.
 
-**Caveat: the USB device enumerates as `UNO R4 Minima`, not `MacroDeck R4`.**
-This is a defect in the Arduino core, not in this repo. `build.sh` force-includes
-`usb_name.h` to set `USB_NAME "MacroDeck R4"`, but the two variants guard that
-define differently:
+**Caveat: the USB name needs a one-line core patch.** This is a defect in the
+Arduino core, not in this repo. `build.sh` force-includes `usb_name.h` to set
+`USB_NAME "MacroDeck R4"`, but the two variants guard that define differently:
 
 ```c
 // variants/UNOWIFIR4/pins_arduino.h
@@ -210,17 +209,29 @@ define differently:
 #define USB_NAME          "UNO R4 WiFi"
 #endif
 
-// variants/MINIMA/pins_arduino.h
+// variants/MINIMA/pins_arduino.h  (stock)
 #define USB_NAME          "UNO R4 Minima"     // no #ifndef guard
 ```
 
 On the Minima the unguarded define overwrites the override when
-`pins_arduino.h` is included afterwards. No warning is emitted, so the build
-looks clean. Confirmed by inspecting the ELF, which contains `UNO R4 Minima` and
-not `MacroDeck R4`.
+`pins_arduino.h` is included afterwards, so the board enumerates as
+`UNO R4 Minima`. No warning is emitted, so the build looks clean.
 
-To fix it, add the `#ifndef` guard to the core's `MINIMA/pins_arduino.h`. That is
-a change outside this repository and an Arduino core update will wipe it.
+`patch_minima.sh` adds the missing guard:
+
+```bash
+cd arduino/MacroDeckR4
+./patch_minima.sh            # apply if needed, idempotent
+./patch_minima.sh --check    # report only, exit 1 if unguarded
+./patch_minima.sh --revert   # restore pins_arduino.h.orig
+```
+
+After patching, the Minima ELF contains `MacroDeck R4` and the board enumerates
+under that name. Verified by rebuilding and inspecting the ELF for both targets.
+
+This edits the Arduino core, not this repository, so **an Arduino core update
+wipes it** — re-run `patch_minima.sh` after updating the `renesas_uno` package.
+The script keeps a `pins_arduino.h.orig` backup so `--revert` always works.
 
 `flash.sh` targets the WiFi board only; for a Minima, upload the `build/`
 directory with `arduino-cli` and `--fqbn arduino:renesas_uno:minima`.
