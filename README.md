@@ -319,3 +319,22 @@ PING
 
 Full details, including validation rules and the reconnect behaviour, are in
 `docs/README.md`.
+
+## Licence
+
+MacroDeck is free software under the **GNU General Public License, version 3**
+(`GPL-3.0-only`). The full text is in [`LICENSE`](LICENSE).
+
+You may run, study, share and modify it. If you distribute it, or a modified
+version, you must pass on the same freedoms and make the source available under
+GPLv3. There is no warranty.
+
+This replaces the earlier MIT licence. MIT is GPLv3-compatible, so the existing
+history and any MIT-licensed copies already taken remain valid; everything from
+this commit onward is GPLv3.
+
+Third-party components keep their own licences and are compatible with GPLv3:
+Qt/PySide6 (LGPL-3.0), pyserial (BSD), the Arduino `renesas_uno` core (MIT), and
+MCUFRIEND_kbv with Adafruit GFX and TouchScreen (BSD). PyInstaller is GPLv2 with
+an exception that permits building non-free programs, so it does not affect the
+bundle's licence.

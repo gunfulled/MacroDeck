@@ -54,6 +54,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; The PyInstaller COLLECT output is a folder, so copy it whole.
 Source: "..\dist\MacroDeck\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; GPLv3 requires the licence text to travel with the binary.
+Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

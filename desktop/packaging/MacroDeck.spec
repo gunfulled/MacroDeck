@@ -112,6 +112,6 @@ if sys.platform == "darwin":
             "CFBundleVersion": "1",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
-            "NSHumanReadableCopyright": "MacroDeck",
+            "NSHumanReadableCopyright": "MacroDeck, GPL-3.0-only",
         },
     )
