@@ -19,6 +19,10 @@ on:
     paths:
       - "desktop/**"
 
+# The repo default is read-only, so the release step needs this explicitly.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
