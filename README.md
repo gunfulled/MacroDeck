@@ -59,6 +59,12 @@ ReportDescriptor   = 05 01 09 05 a1 01 05 09 19 01 29 18
 That is a real `IOHIDDevice` of usage Game Pad, so games and Discord see a
 controller. This is the path that works and it needs nothing from Apple.
 
+Confirmed by a real consumer: Discord's **Custom Keybinds** page lists
+`GAMEPAD1` and `GAMEPAD2` as bindable inputs, and binding them to Toggle Mute and
+Toggle Deafen makes the touchscreen buttons mute and deafen. Discord only offers
+those entries when macOS is delivering gamepad button events, so this is
+end-to-end proof rather than an enumeration check.
+
 **macOS: the Python backend is the blocked alternative.** `app/controller/macos.py`
 creates a *second*, software-only virtual device with `IOHIDUserDeviceCreate`,
 schedules it on a CFRunLoop thread and pushes reports with
