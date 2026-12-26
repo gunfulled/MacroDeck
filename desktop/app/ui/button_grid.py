@@ -3,16 +3,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGridLayout, QPushButton, QWidget
 
+from ..colours import hover_border, readable_text_colour
 from ..config.model import Button
-
-
-def _contrast(colour: str) -> str:
-    c = QColor(colour)
-    luminance = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
-    return "#0f1115" if luminance > 150 else "#ffffff"
 
 
 class DeckButton(QPushButton):
@@ -63,7 +57,12 @@ class DeckButton(QPushButton):
         icon = self._button.icon
         label = self._button.label
         shown = f"{icon} {label}".strip() if icon else label
-        text = "#101319" if self._active else self._button.label_colour
+        text = (
+            readable_text_colour(colour)
+            if self._active
+            else self._button.label_colour
+        )
+        hover = hover_border(colour)
         self.setText(f"{shown}\n\n#{self._button.id}")
         self.setStyleSheet(
             f"""
@@ -72,12 +71,12 @@ class DeckButton(QPushButton):
                 color: {text};
                 border: {border};
                 border-radius: 10px;
-                font-size: 15px;
+                font-size: 15pt;
                 font-weight: 600;
                 padding: 6px;
             }}
             QPushButton:hover {{
-                border: 2px solid #ffffff;
+                border: 2px solid {hover};
             }}
             """
         )
@@ -161,14 +160,16 @@ class TesterGrid(QWidget):
     def _paint(self, button_id: int) -> None:
         widget = self._buttons[button_id]
         if button_id in self._pressed:
+            accent = "#34d399"
             widget.setStyleSheet(
-                "background: #34d399; color: #0f1115; border: 1px solid #34d399;"
-                "border-radius: 8px; font-size: 15px; font-weight: 700;"
+                f"background: {accent}; color: {readable_text_colour(accent)};"
+                f"border: 1px solid {accent};"
+                "border-radius: 8px; font-size: 15pt; font-weight: 700;"
             )
         else:
             widget.setStyleSheet(
                 "background: #0f1115; color: #4d5563; border: 1px solid #232833;"
-                "border-radius: 8px; font-size: 15px; font-weight: 600;"
+                "border-radius: 8px; font-size: 15pt; font-weight: 600;"
             )
 
     def set_pressed(self, button_id: int, pressed: bool) -> None:

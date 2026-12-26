@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..colours import readable_text_colour
+
 BUTTON_COUNT = 24
 BUTTONS_PER_PAGE = 6
 PAGE_COUNT = 4
@@ -119,12 +121,7 @@ def sanitise_colour(value: str) -> str:
 
 def _contrast(colour: str) -> str:
     """Black or white, whichever reads better on the given background."""
-    value = sanitise_colour(colour).lstrip("#")
-    r = int(value[0:2], 16)
-    g = int(value[2:4], 16)
-    b = int(value[4:6], 16)
-    luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-    return "#101319" if luminance > 0.6 else "#FFFFFF"
+    return readable_text_colour(sanitise_colour(colour))
 
 
 @dataclass

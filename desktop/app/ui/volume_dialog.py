@@ -15,13 +15,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..audio.volume import VolumeController, per_app_supported
+from ..colours import readable_text_colour
 from ..config.model import Button
-
-
-def _contrast(colour: str) -> str:
-    c = QColor(colour)
-    luminance = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
-    return "#0f1115" if luminance > 150 else "#ffffff"
 
 
 class VolumeSlider(QWidget):
@@ -94,7 +89,13 @@ class VolumeSlider(QWidget):
             )
             painter.fillPath(fill, QColor(self._fill))
 
-        painter.setPen(QColor(_contrast(self._fill) if filled > width * 0.5 else "#e6eaf2"))
+        painter.setPen(
+            QColor(
+                readable_text_colour(self._fill)
+                if filled > width * 0.5
+                else "#e6eaf2"
+            )
+        )
         font = painter.font()
         font.setPointSize(13)
         font.setBold(True)
@@ -132,10 +133,10 @@ class VolumeDialog(QDialog):
         heading = QHBoxLayout()
         heading.setSpacing(8)
         icon = QLabel(button.icon or "\U0001F50A")
-        icon.setStyleSheet("font-size: 22px;")
+        icon.setStyleSheet("font-size: 22pt;")
         heading.addWidget(icon)
         title = QLabel(button.label)
-        title.setStyleSheet("font-size: 17px; font-weight: 600; color: #ffffff;")
+        title.setStyleSheet("font-size: 17pt; font-weight: 600; color: #ffffff;")
         heading.addWidget(title)
         heading.addStretch(1)
         layout.addLayout(heading)

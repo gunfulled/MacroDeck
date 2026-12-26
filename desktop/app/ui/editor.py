@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..audio.volume import VolumeController
+from ..colours import readable_text_colour
 from ..config.model import (
     ACTION_CONTROLLER,
     ACTION_VOLUME,
@@ -61,14 +62,14 @@ class EditorPanel(Card):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
-        layout.setSpacing(9)
+        layout.setSpacing(8)
 
         title = QLabel("BUTTON EDITOR")
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
         self.heading = QLabel("Select a button")
-        self.heading.setStyleSheet("font-size: 16px; font-weight: 600; color: #ffffff;")
+        self.heading.setStyleSheet("font-size: 16pt; font-weight: 600; color: #ffffff;")
         layout.addWidget(self.heading)
 
         layout.addSpacing(2)
@@ -108,7 +109,7 @@ class EditorPanel(Card):
             chip = QPushButton(emoji)
             chip.setToolTip(name)
             chip.setFixedSize(34, 30)
-            chip.setStyleSheet("font-size: 15px;")
+            chip.setStyleSheet("font-size: 15pt;")
             chip.clicked.connect(lambda _=False, e=emoji: self.icon_input.setText(e))
             picker.addWidget(chip, index // 7, index % 7)
         layout.addLayout(picker)
@@ -192,7 +193,7 @@ class EditorPanel(Card):
 
         self.preview = QLabel("Button 1")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumHeight(62)
+        self.preview.setMinimumHeight(56)
         layout.addWidget(self.preview)
 
         buttons = QHBoxLayout()
@@ -298,9 +299,7 @@ class EditorPanel(Card):
 
     def _update_preview(self) -> None:
         colour = self._colour
-        c = QColor(colour)
-        luminance = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
-        text = self._text_colour or ("#0f1115" if luminance > 150 else "#ffffff")
+        text = self._text_colour or readable_text_colour(colour)
         label = sanitise_label(self.label_input.text(), "Button")
         icon = sanitise_icon(self.icon_input.text())
         shown = f"{icon} {label}".strip() if icon else label
@@ -308,7 +307,7 @@ class EditorPanel(Card):
         self.preview.setText(shown)
         self.preview.setStyleSheet(
             f"background: {colour}; color: {text}; border-radius: 10px;"
-            "font-size: 15px; font-weight: 600;"
+            "font-size: 15pt; font-weight: 600;"
         )
         self.swatch.setStyleSheet(
             f"background: {colour}; border: 1px solid #2f3542; border-radius: 8px;"
@@ -319,6 +318,9 @@ class EditorPanel(Card):
         )
         self.text_swatch.setStyleSheet(
             f"background: {text}; border: 1px solid #2f3542; border-radius: 8px;"
+        )
+        self.text_reset.setToolTip(
+            f"Automatic text colour for this background: {text}"
         )
 
     def _apply(self) -> None:
