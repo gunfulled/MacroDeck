@@ -17,7 +17,10 @@ param(
     [switch]$Sign,
     [string]$Thumbprint,
     [string]$Pfx,
-    [string]$PfxPassword
+    [string]$PfxPassword,
+    [string]$Endpoint,
+    [string]$AccountName,
+    [string]$ProfileName
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,6 +34,9 @@ function Invoke-Sign([string]$Target) {
     if ($Thumbprint) { $signArgs += @("-Thumbprint", $Thumbprint) }
     if ($Pfx) { $signArgs += @("-Pfx", $Pfx) }
     if ($PfxPassword) { $signArgs += @("-PfxPassword", $PfxPassword) }
+    if ($Endpoint) { $signArgs += @("-Endpoint", $Endpoint) }
+    if ($AccountName) { $signArgs += @("-AccountName", $AccountName) }
+    if ($ProfileName) { $signArgs += @("-ProfileName", $ProfileName) }
 
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
         -File (Join-Path $PSScriptRoot "sign_windows.ps1") @signArgs

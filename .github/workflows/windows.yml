@@ -58,6 +58,42 @@ jobs:
           $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
           Write-Host "built $exe ($size MB)"
 
+      # Signing is optional: it runs only when the Trusted Signing secrets are
+      # configured, so forks and pull requests still build unsigned.
+      - name: Azure login
+        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Trusted Signing client tools
+        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        shell: pwsh
+        run: |
+          $url = "https://www.nuget.org/api/v2/package/Microsoft.Trusted.Signing.Client"
+          $zip = Join-Path $env:RUNNER_TEMP "tsclient.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "tsclient") -Force
+          $dll = Get-ChildItem (Join-Path $env:RUNNER_TEMP "tsclient") -Recurse -Filter "Azure.CodeSigning.Dlib.dll" |
+            Select-Object -First 1
+          if (-not $dll) { throw "Azure.CodeSigning.Dlib.dll not found in package" }
+          Write-Host "dlib: $($dll.FullName)"
+          "SIGNING_DLIB=$($dll.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Sign exe
+        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        shell: pwsh
+        run: |
+          & powershell -NoProfile -ExecutionPolicy Bypass -File packaging\sign_windows.ps1 `
+            -Path dist\MacroDeck\MacroDeck.exe `
+            -Endpoint ${{ secrets.TRUSTED_SIGNING_ENDPOINT }} `
+            -AccountName ${{ secrets.TRUSTED_SIGNING_ACCOUNT }} `
+            -ProfileName ${{ secrets.TRUSTED_SIGNING_PROFILE }} `
+            -Dlib $env:SIGNING_DLIB
+          if ($LASTEXITCODE -ne 0) { throw "signing the exe failed" }
+
       # Inno Setup 6 ships with the windows-latest image; install only if absent.
       - name: Ensure Inno Setup
         shell: pwsh
@@ -76,6 +112,19 @@ jobs:
           $setup = "dist\installer\MacroDeck-Setup-$appVersion.exe"
           if (-not (Test-Path $setup)) { throw "missing $setup" }
           Write-Host "built $setup"
+
+      - name: Sign installer
+        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        shell: pwsh
+        run: |
+          $appVersion = (Get-Content "..\VERSION" -Raw).Trim()
+          & powershell -NoProfile -ExecutionPolicy Bypass -File packaging\sign_windows.ps1 `
+            -Path "dist\installer\MacroDeck-Setup-$appVersion.exe" `
+            -Endpoint ${{ secrets.TRUSTED_SIGNING_ENDPOINT }} `
+            -AccountName ${{ secrets.TRUSTED_SIGNING_ACCOUNT }} `
+            -ProfileName ${{ secrets.TRUSTED_SIGNING_PROFILE }} `
+            -Dlib $env:SIGNING_DLIB
+          if ($LASTEXITCODE -ne 0) { throw "signing the installer failed" }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4

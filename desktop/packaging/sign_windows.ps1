@@ -22,7 +22,12 @@ param(
     [string]$Thumbprint,
     [string]$Pfx,
     [string]$PfxPassword,
-    [string]$TimestampUrl = "http://timestamp.digicert.com"
+    [string]$TimestampUrl = "http://timestamp.digicert.com",
+    # Azure Trusted Signing: no certificate file, no USB token.
+    [string]$Endpoint,
+    [string]$AccountName,
+    [string]$ProfileName,
+    [string]$Dlib
 )
 
 $ErrorActionPreference = "Stop"
@@ -77,6 +82,36 @@ if ($Pfx) {
     if (-not (Test-Path $Pfx)) { throw "pfx not found: $Pfx" }
     $signArgs = @("sign", "/fd", "SHA256", "/f", $Pfx)
     if ($PfxPassword) { $signArgs += @("/p", $PfxPassword) }
+} elseif ($Endpoint -and $AccountName -and $ProfileName) {
+    # Azure Trusted Signing: signtool calls a dlib that talks to the service, so
+    # there is no certificate file and no hardware token. Authentication comes
+    # from the ambient Azure credential (az login locally, federated OIDC in CI).
+    if (-not $Dlib) {
+        $candidates = @(
+            "$env:LOCALAPPDATA\Microsoft\MicrosoftTrustedSigningClientTools\Azure.CodeSigning.Dlib.dll",
+            "${env:ProgramFiles}\Microsoft Trusted Signing Client Tools\Azure.CodeSigning.Dlib.dll"
+        )
+        foreach ($candidate in $candidates) {
+            if (Test-Path $candidate) { $Dlib = $candidate; break }
+        }
+    }
+    if (-not $Dlib -or -not (Test-Path $Dlib)) {
+        Write-Host "Azure.CodeSigning.Dlib.dll not found; install the Trusted Signing client tools"
+        exit 3
+    }
+
+    $metadata = Join-Path ([System.IO.Path]::GetTempPath()) "macrodeck-signing.json"
+    @{
+        Endpoint               = $Endpoint
+        CodeSigningAccountName = $AccountName
+        CertificateProfileName = $ProfileName
+    } | ConvertTo-Json | Set-Content -Path $metadata -Encoding utf8
+
+    $signArgs = @(
+        "sign", "/fd", "SHA256",
+        "/tr", "http://timestamp.acs.microsoft.com", "/td", "SHA256",
+        "/dlib", $Dlib, "/dmdf", $metadata
+    )
 } elseif ($Thumbprint) {
     $signArgs = @("sign", "/fd", "SHA256", "/sha1", $Thumbprint)
 } else {
@@ -91,7 +126,11 @@ if ($Pfx) {
     $signArgs = @("sign", "/fd", "SHA256", "/sha1", $cert.Thumbprint)
 }
 
-$signArgs += @("/tr", $TimestampUrl, "/td", "SHA256", $Path)
+# Trusted Signing already carries its own /tr, so only add one for the other modes.
+if (-not ($Endpoint -and $AccountName -and $ProfileName)) {
+    $signArgs += @("/tr", $TimestampUrl, "/td", "SHA256")
+}
+$signArgs += $Path
 
 Write-Host "==> signing $Path"
 & $signtool @signArgs
