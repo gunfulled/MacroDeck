@@ -1,15 +1,45 @@
 # Build MacroDeck for Windows.
 #
 #   powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+#   powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1 -Sign
+#   powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1 -Sign -Thumbprint <sha1>
 #
 # Produces dist\MacroDeck\MacroDeck.exe. The virtual gamepad additionally needs
 # HIDMaestro installed on the target machine and pythonnet available to the
 # bundled interpreter; see docs/README.md.
+#
+# -Sign signs the exe and the installer when a code-signing certificate is
+# available. Without one it reports that and still produces an unsigned build,
+# because a certificate cannot be generated here; see sign_windows.ps1.
+
+param(
+    [switch]$NoInstaller,
+    [switch]$Sign,
+    [string]$Thumbprint,
+    [string]$Pfx,
+    [string]$PfxPassword
+)
 
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 
 $python = if ($env:PYTHON) { $env:PYTHON } else { "..\.venv\Scripts\python.exe" }
+
+function Invoke-Sign([string]$Target) {
+    if (-not $Sign) { return }
+    $signArgs = @("-Path", $Target)
+    if ($Thumbprint) { $signArgs += @("-Thumbprint", $Thumbprint) }
+    if ($Pfx) { $signArgs += @("-Pfx", $Pfx) }
+    if ($PfxPassword) { $signArgs += @("-PfxPassword", $PfxPassword) }
+
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
+        -File (Join-Path $PSScriptRoot "sign_windows.ps1") @signArgs
+    if ($LASTEXITCODE -eq 3) {
+        Write-Host "==> signing skipped: no certificate available"
+    } elseif ($LASTEXITCODE -ne 0) {
+        throw "signing failed for $Target"
+    }
+}
 
 Write-Host "==> icon"
 & $python tools\make_icon.py
@@ -24,13 +54,17 @@ if (-not (Test-Path $exe)) {
 
 Write-Host "==> done: $exe"
 
+Invoke-Sign $exe
+
 # The installer is optional: it needs Inno Setup 6, which is not a Python
 # dependency. Skip it with -NoInstaller when only the exe folder is wanted.
 $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
 if (-not $iscc) {
     $candidates = @(
         "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-        "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+        "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+        # winget installs per-user here, which is the common case.
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
     )
     foreach ($candidate in $candidates) {
         if (Test-Path $candidate) { $iscc = $candidate; break }
@@ -46,6 +80,7 @@ if ($iscc) {
         throw "installer failed: $setup not produced"
     }
     Write-Host "==> done: $setup"
+    Invoke-Sign $setup
 } else {
     Write-Host "==> installer skipped: Inno Setup 6 not found"
     Write-Host "    install it from https://jrsoftware.org/isdl.php, then run:"
