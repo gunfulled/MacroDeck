@@ -12,7 +12,25 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-CLI="${CLI:-/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli}"
+CLI="${CLI:-}"
+if [ -z "$CLI" ]; then
+    for candidate in \
+        "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" \
+        "/c/arduino-cli/arduino-cli.exe" \
+        "C:/arduino-cli/arduino-cli.exe" \
+        "C:/c/arduino-cli/arduino-cli.exe" \
+        "$(command -v arduino-cli 2>/dev/null || true)"
+    do
+        if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+            CLI="$candidate"
+            break
+        fi
+    done
+fi
+if [ -z "$CLI" ]; then
+    echo "arduino-cli not found; set CLI=/path/to/arduino-cli" >&2
+    exit 1
+fi
 FORK_URL="https://github.com/slviajero/MCUFRIEND_kbv/archive/refs/heads/master.zip"
 LIBDIR="$PWD/.libraries"
 FORK="$LIBDIR/MCUFRIEND_kbv"
@@ -38,9 +56,10 @@ esac
 
 echo "==> compiling for $FQBN"
 # usb_name.h is force-included so the core's guarded USB_NAME becomes
-# "MacroDeck R4" instead of "UNO R4 WiFi".
+# "MacroDeck R4" instead of "UNO R4 WiFi". The path is relative because an
+# absolute one breaks when the checkout path contains a space.
 "$CLI" compile --fqbn "$FQBN" --libraries "$LIBDIR" \
-    --build-property "compiler.cpp.extra_flags=-include $PWD/usb_name.h" \
+    --build-property "compiler.cpp.extra_flags=-include usb_name.h" \
     --output-dir "$PWD/build" \
     "$PWD"
 
