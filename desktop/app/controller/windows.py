@@ -46,6 +46,8 @@ def _load_core():
         ) from error
 
     dll = os.environ.get(DLL_ENV)
+    if not dll:
+        dll = _find_dll()
     if dll:
         if not os.path.exists(dll):
             raise GamepadUnavailable(f"{DLL_ENV} points at a missing file: {dll}")

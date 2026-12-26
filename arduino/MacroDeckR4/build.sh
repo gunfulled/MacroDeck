@@ -94,6 +94,23 @@ case "$target" in
             "$CLI" board list 2>/dev/null | awk '/renesas_uno|unor4/ {print $1; exit}'
         }
 
+        # The board disappears for a few seconds while it re-enumerates after the
+        # 1200-bps touch, so poll instead of checking once.
+        wait_for_port() {
+            local i=0
+            while [ "$i" -lt 20 ]; do
+                local found
+                found="$(detect_port)"
+                if [ -n "$found" ]; then
+                    echo "$found"
+                    return 0
+                fi
+                i=$((i + 1))
+                sleep 1
+            done
+            return 1
+        }
+
         PORT="${PORT:-$(detect_port)}"
         if [ -z "$PORT" ]; then
             echo "no R4 port found; set PORT=COM3" >&2
@@ -114,8 +131,7 @@ case "$target" in
                 exit 1
             fi
             attempt=$((attempt + 1))
-            sleep 2
-            NEXT="$(detect_port)"
+            NEXT="$(wait_for_port || true)"
             if [ -z "$NEXT" ]; then
                 echo "no R4 port found after failed upload; set PORT=COM3" >&2
                 exit 1

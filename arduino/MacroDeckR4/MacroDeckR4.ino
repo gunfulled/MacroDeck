@@ -935,6 +935,11 @@ void processTouch() {
   static unsigned long releaseSince = 0;
 
   if (!touching) {
+    // A lifted finger ends the gesture, so the next touch starts unarmed.
+    // Without this, sliderArmed stays true after one drag and a later tap
+    // outside can never dismiss the slider.
+    sliderArmed = false;
+
     if (activeButton >= 0) {
       if (releaseSince == 0) {
         releaseSince = millis();
@@ -1460,6 +1465,18 @@ void processCommand(char *line) {
     Serial.print(hy);
     Serial.print("|");
     Serial.println(value);
+    return;
+  }
+
+  if (strncmp(line, "SLIDERSTATE", 11) == 0) {
+    Serial.print("SLIDERSTATE|");
+    Serial.print(sliderOpen ? 1 : 0);
+    Serial.print("|");
+    Serial.print(sliderArmed ? 1 : 0);
+    Serial.print("|");
+    Serial.print(sliderButton);
+    Serial.print("|");
+    Serial.println(sliderValue);
     return;
   }
 
