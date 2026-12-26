@@ -718,6 +718,11 @@ void changePage(int direction) {
 
   releaseActiveButton();
 
+  // An open slider owns its column, so it must be dismissed before the page
+  // repaints. Otherwise drawPage paints over it while sliderOpen stays true and
+  // the invisible slider swallows every touch.
+  if (sliderOpen) closeSlider();
+
   currentPage = nextPage;
   loadPageIntoCache(currentPage);
 
@@ -1149,6 +1154,7 @@ void processCommand(char *line) {
 
     if (page >= 1 && page <= pageCount) {
       releaseActiveButton();
+      if (sliderOpen) closeSlider();
       currentPage = page - 1;
       loadPageIntoCache(currentPage);
       drawPage();
@@ -1221,6 +1227,7 @@ void processCommand(char *line) {
     }
 
     releaseActiveButton();
+    if (sliderOpen) closeSlider();
     pageCount = (uint8_t)requested;
     savePageCount();
 

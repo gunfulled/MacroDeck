@@ -15,6 +15,7 @@ desktop/dist/
 
 # Arduino build output and fetched libraries
 arduino/MacroDeckR4/build/
+arduino/MacroDeckR4/build-minima/
 arduino/MacroDeckR4/.libraries/
 arduino/**/build/
 *.hex

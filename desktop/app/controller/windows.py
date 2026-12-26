@@ -30,6 +30,32 @@ REASON = (
     "and HIDMaestro.Core.dll on the path or in " + DLL_ENV
 )
 
+# Where HIDMaestro's managed core usually lands. The installer does not put it on
+# the assembly path, so a bare AddReference("HIDMaestro.Core") fails with a
+# generic load error that says nothing useful.
+DLL_CANDIDATES = (
+    r"C:\Program Files\HIDMaestro\HIDMaestro.Core.dll",
+    r"C:\Program Files (x86)\HIDMaestro\HIDMaestro.Core.dll",
+    r"C:\hidmaestro\pkg\HIDMaestro.Core.dll",
+    r"C:\c\hidmaestro\pkg\HIDMaestro.Core.dll",
+)
+
+
+def _find_dll() -> str | None:
+    """Return the first HIDMaestro.Core.dll that exists, or None."""
+    for candidate in DLL_CANDIDATES:
+        if os.path.exists(candidate):
+            return candidate
+
+    for root in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+        if not root:
+            continue
+        candidate = os.path.join(root, "HIDMaestro", "HIDMaestro.Core.dll")
+        if os.path.exists(candidate):
+            return candidate
+
+    return None
+
 
 def _load_core():
     """Import HIDMaestro.Core through pythonnet. Raises GamepadUnavailable."""
