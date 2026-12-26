@@ -65,6 +65,12 @@ def main() -> int:
     window.show()
     apply_native_chrome(window)
 
+    # Closing the window hides it to the tray, so the last window closing must
+    # not end the process. Without a tray the flag is left alone and closing
+    # quits as usual.
+    if window.attach_tray(app.windowIcon()):
+        app.setQuitOnLastWindowClosed(False)
+
     return app.exec()
 
 

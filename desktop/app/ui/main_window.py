@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -47,6 +48,7 @@ from .button_grid import PageGrid
 from .editor import EditorPanel
 from .settings import SettingsPage
 from .tester import TesterPage
+from .tray import TrayController
 from .widgets import Card, StatusPill
 
 
@@ -65,6 +67,8 @@ class MainWindow(QMainWindow):
         self.controller = ControllerManager(on_status=self._on_controller_status)
         self.volume = VolumeController()
         self._volume_open = False
+        self._quitting = False
+        self._tray: TrayController | None = None
 
         self._build_ui()
         self._wire()
@@ -426,9 +430,44 @@ class MainWindow(QMainWindow):
         self.remove_page_button.setEnabled(self.config.pages > 1)
         self.add_page_button.setEnabled(self.config.pages < MAX_PAGES)
 
+    def attach_tray(self, icon=None) -> bool:
+        """Enable close-to-tray. Returns False when no tray is available."""
+        tray = TrayController(self, icon)
+        if not tray.show():
+            return False
+        tray.show_requested.connect(self._restore_from_tray)
+        tray.quit_requested.connect(self.quit_application)
+        self._tray = tray
+        return True
+
+    def _restore_from_tray(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self, event) -> None:
+        # Closing hides to the tray so the deck keeps working; quitting is
+        # explicit. Without a tray the window closes for real, so the app can
+        # never become unreachable.
+        if self._tray is not None and not self._quitting:
+            event.ignore()
+            self.hide()
+            self._tray.notify(
+                "MacroDeck is still running",
+                "The deck stays active. Use the tray icon to reopen or quit.",
+            )
+            return
+
         self.controller.release_all()
         self.controller.disconnect()
         self.link.shutdown()
         self.volume.close()
+        if self._tray is not None:
+            self._tray.hide()
         event.accept()
+
+    def quit_application(self) -> None:
+        """Leave the tray and exit, releasing the gamepad and the serial port."""
+        self._quitting = True
+        self.close()
+        QApplication.quit()

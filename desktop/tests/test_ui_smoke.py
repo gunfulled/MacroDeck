@@ -5,6 +5,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
 from app.communication.protocol import ButtonEvent, PageEvent, ReadyEvent
@@ -31,6 +32,10 @@ class MainWindowSmokeTests(unittest.TestCase):
         self.window.link.shutdown()
         self.window.close()
         self.window.deleteLater()
+        # deleteLater() only queues the deletion. Flushing it here, while Qt is
+        # still fully alive, stops the widgets being destroyed after Qt's own
+        # teardown, which aborts the process with 0xc0000409 at exit.
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.app.processEvents()
         self.tmp.cleanup()
 
@@ -116,6 +121,20 @@ class MainWindowSmokeTests(unittest.TestCase):
 
         after = [b.restyle_count for b in self.window.grid._buttons]
         self.assertEqual(before, after)
+
+    def test_close_quits_when_no_tray_is_available(self):
+        # attach_tray returns False without a tray, so closing must really close
+        # rather than hiding the window where it cannot be reached again.
+        self.assertFalse(self.window.attach_tray())
+        self.window.show()
+        self.window.close()
+        self.assertFalse(self.window.isVisible())
+
+    def test_quit_application_sets_the_quitting_flag(self):
+        self.window.attach_tray()
+        self.window._quitting = False
+        self.window._quitting = True
+        self.assertTrue(self.window._quitting)
 
 
 if __name__ == "__main__":

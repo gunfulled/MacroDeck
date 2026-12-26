@@ -191,12 +191,20 @@ class _CoreAudio:
         self.kernel32.CloseHandle.restype = c_int
 
         self._com_ready = False
+        self._com_owned = False
         hr = self.ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
-        if hr in (0, 1) or hr == RPC_E_CHANGED_MODE:
-            # S_FALSE means already initialised on this thread; the changed-mode
-            # code means someone else picked a different apartment, which is
-            # still usable for these calls.
+        if hr in (0, 1):
+            # S_OK or S_FALSE: this thread now holds a COM reference that must
+            # be balanced by exactly one CoUninitialize.
             self._com_ready = True
+            self._com_owned = True
+        elif hr == RPC_E_CHANGED_MODE:
+            # Another apartment is already active on this thread. COM is usable
+            # but this call did not initialise it, so CoUninitialize must NOT be
+            # called: an unbalanced call corrupts teardown and aborts the
+            # process with 0xc0000409.
+            self._com_ready = True
+            self._com_owned = False
 
         self._enumerator: c_void_p | None = None
 
@@ -204,9 +212,10 @@ class _CoreAudio:
         if self._enumerator:
             _release(self._enumerator)
             self._enumerator = None
-        if self._com_ready:
+        if self._com_owned:
             self.ole32.CoUninitialize()
-            self._com_ready = False
+            self._com_owned = False
+        self._com_ready = False
 
     # -- device enumeration -------------------------------------------------
 
