@@ -26,7 +26,18 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 
-$python = if ($env:PYTHON) { $env:PYTHON } else { "..\.venv\Scripts\python.exe" }
+$python = if ($env:PYTHON) {
+    $env:PYTHON
+} elseif (Test-Path "..\.venv\Scripts\python.exe") {
+    "..\.venv\Scripts\python.exe"
+} else {
+    # Fall back to whatever interpreter is running this script, so a checkout
+    # without a .venv still builds instead of failing on a missing path.
+    (Get-Command python -ErrorAction SilentlyContinue).Source
+}
+if (-not $python -or -not (Test-Path $python)) {
+    throw "no python found; set PYTHON=C:\path\to\python.exe"
+}
 
 function Invoke-Sign([string]$Target) {
     if (-not $Sign) { return }
