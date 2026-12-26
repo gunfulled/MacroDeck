@@ -48,6 +48,22 @@ function Find-SignTool {
             Select-Object -First 1
         if ($found) { return $found }
     }
+
+    # The BuildTools NuGet package carries signtool without the full SDK.
+    $nuget = @(
+        "C:\signtools\pkg\bin",
+        "C:\c\signtools\pkg\bin",
+        "$env:LOCALAPPDATA\signtools\pkg\bin"
+    )
+    foreach ($root in $nuget) {
+        if (-not (Test-Path $root)) { continue }
+        $found = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName "x64\signtool.exe" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+        if ($found) { return $found }
+    }
     return $null
 }
 
@@ -84,4 +100,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 & $signtool verify /pa /v $Path | Select-Object -Last 3
-Write-Host "==> signed: $Path"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "==> signed, but verification failed: the certificate chain is not trusted"
+    Write-Host "    a self-signed certificate only verifies on machines that trust it"
+    exit 4
+}
+Write-Host "==> signed and verified: $Path"
