@@ -174,7 +174,24 @@ class MainWindow(QMainWindow):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         editor_scroll.setMinimumWidth(320)
-        layout.addWidget(editor_scroll, 2)
+        editor_scroll.setViewportMargins(0, 0, 6, 0)
+
+        panel = QWidget()
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(0, 0, 0, 0)
+        panel_layout.setSpacing(10)
+        panel_layout.addWidget(editor_scroll, 1)
+
+        # Apply/Revert live outside the scroll area so the primary action stays
+        # reachable at any window height; the panel itself is taller than 720px.
+        footer = QHBoxLayout()
+        footer.setSpacing(8)
+        footer.addStretch(1)
+        footer.addWidget(self.editor.revert_button)
+        footer.addWidget(self.editor.apply_button)
+        panel_layout.addLayout(footer)
+
+        layout.addWidget(panel, 2)
         return page
 
     def _wire(self) -> None:
@@ -200,7 +217,7 @@ class MainWindow(QMainWindow):
     def _connect_controller(self) -> None:
         if not self.controller.connect():
             self.statusBar().showMessage(
-                "Virtual controller unavailable — see Settings for details", 12000
+                "Controller backend unavailable — open Settings for details", 12000
             )
         self._on_controller_status(self.controller.status)
 
@@ -413,4 +430,5 @@ class MainWindow(QMainWindow):
         self.controller.release_all()
         self.controller.disconnect()
         self.link.shutdown()
+        self.volume.close()
         event.accept()

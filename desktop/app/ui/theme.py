@@ -1,9 +1,34 @@
-"""Design system: one palette, one set of roles, identical on macOS and Windows."""
+"""Design system: one palette, one set of roles, identical on macOS and Windows.
+
+Sizes are in points, not pixels. Qt treats a CSS pixel as one logical pixel, and
+a logical pixel is 1/72 inch on macOS but 1/96 inch on Windows, so the same
+``13px`` renders about 25% smaller on Windows. Points are physical, so the two
+platforms match.
+"""
+
+from __future__ import annotations
+
+import sys
+
+FONT_STACK = {
+    "win32": '"Segoe UI Variable Text", "Segoe UI", Inter, Arial, sans-serif',
+    "darwin": '"SF Pro Text", "Helvetica Neue", Inter, Arial, sans-serif',
+}
+DEFAULT_FONT_STACK = 'Inter, "Helvetica Neue", Arial, sans-serif'
+
+# Windows draws a light title bar over a dark window unless it is told not to.
+DARK_TITLE_BAR = sys.platform == "win32"
+
+
+def font_stack() -> str:
+    return FONT_STACK.get(sys.platform, DEFAULT_FONT_STACK)
+
 
 STYLESHEET = """
 QWidget {
     color: #e8eaee;
-    font-size: 13px;
+    font-family: %(font)s;
+    font-size: 13pt;
 }
 QMainWindow, QDialog {
     background: #0f1115;
@@ -13,29 +38,29 @@ QLabel {
 }
 
 QLabel#Title {
-    font-size: 21px;
+    font-size: 21pt;
     font-weight: 700;
     color: #ffffff;
     letter-spacing: -0.2px;
 }
 QLabel#Subtitle {
     color: #8a93a3;
-    font-size: 12px;
+    font-size: 12pt;
 }
 QLabel#SectionTitle {
-    font-size: 11px;
+    font-size: 11pt;
     font-weight: 700;
     color: #7c8595;
     letter-spacing: 1.2px;
 }
 QLabel#FieldLabel {
     color: #9aa3b2;
-    font-size: 12px;
+    font-size: 12pt;
     font-weight: 600;
 }
 QLabel#Hint {
     color: #7c8595;
-    font-size: 12px;
+    font-size: 12pt;
 }
 
 QFrame#Card {
@@ -54,6 +79,13 @@ QTabWidget::pane {
     background: transparent;
     top: 0px;
 }
+QTabWidget::tab-bar {
+    left: 0px;
+}
+QTabBar {
+    background: transparent;
+    qproperty-drawBase: 0;
+}
 QTabBar::tab {
     background: transparent;
     color: #8a93a3;
@@ -61,7 +93,7 @@ QTabBar::tab {
     margin-right: 6px;
     border-radius: 8px;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 13pt;
 }
 QTabBar::tab:hover {
     color: #c9cfd9;
@@ -86,6 +118,10 @@ QPushButton:hover {
 }
 QPushButton:pressed {
     background: #1c212b;
+}
+QPushButton:focus {
+    border: 1px solid #4f7cff;
+    outline: none;
 }
 QPushButton:disabled {
     background: #171a20;
@@ -145,10 +181,6 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus {
 QLineEdit:disabled, QComboBox:disabled {
     color: #4d5563;
 }
-QComboBox::drop-down {
-    border: none;
-    width: 22px;
-}
 QComboBox QAbstractItemView {
     background: #171a20;
     border: 1px solid #2f3542;
@@ -174,14 +206,61 @@ QCheckBox::indicator:checked {
     border: 1px solid #4f7cff;
 }
 
+QSlider::groove:horizontal {
+    height: 6px;
+    background: #232833;
+    border-radius: 3px;
+}
+QSlider::sub-page:horizontal {
+    background: #4f7cff;
+    border-radius: 3px;
+}
+QSlider::handle:horizontal {
+    width: 16px;
+    margin: -6px 0;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #2f3542;
+}
+
+QMenu {
+    background: #171a20;
+    border: 1px solid #2f3542;
+    border-radius: 8px;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 6px 18px;
+    border-radius: 6px;
+}
+QMenu::item:selected {
+    background: #232833;
+}
+
+QToolTip {
+    background: #171a20;
+    color: #e8eaee;
+    border: 1px solid #2f3542;
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+
 QStatusBar {
     background: #0f1115;
     color: #7c8595;
     border-top: 1px solid #1c212b;
-    font-size: 12px;
+    font-size: 12pt;
 }
 QStatusBar::item {
     border: none;
+}
+
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+QScrollArea > QWidget > QWidget {
+    background: transparent;
 }
 
 QScrollBar:vertical {
@@ -197,4 +276,4 @@ QScrollBar::handle:vertical {
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
 }
-"""
+""" % {"font": font_stack()}

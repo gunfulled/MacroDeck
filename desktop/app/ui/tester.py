@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -37,9 +37,16 @@ class TesterPage(QWidget):
         header.addWidget(self.release_button)
         layout.addLayout(header)
 
-        self.status = StatusPill("Virtual controller not connected", "warn")
+        self.status = StatusPill("Controller backend unavailable", "warn")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
+
+        self.detail = QLabel("")
+        self.detail.setObjectName("Hint")
+        self.detail.setWordWrap(True)
+        self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.detail.hide()
+        layout.addWidget(self.detail)
 
         card = Card()
         card_layout = QVBoxLayout(card)
@@ -58,7 +65,12 @@ class TesterPage(QWidget):
         layout.addStretch(1)
 
     def set_status(self, text: str, ok: bool) -> None:
-        self.status.set_state("ok" if ok else "warn", text)
+        self.status.set_state(
+            "ok" if ok else "warn",
+            text if ok else "Controller backend unavailable",
+        )
+        self.detail.setText("" if ok else text)
+        self.detail.setVisible(not ok)
 
     def set_pressed(self, button_id: int, pressed: bool) -> None:
         self.grid.set_pressed(button_id, pressed)

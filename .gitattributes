@@ -1,0 +1,26 @@
+# Normalise line endings so a Windows checkout and a macOS checkout produce
+# identical commits. Without this, core.autocrlf=true rewrites every LF to CRLF
+# on checkout and files show as modified with zero changed lines.
+#
+# Shell scripts and firmware must keep LF: a CRLF shebang breaks bash, and the
+# Arduino toolchain is happier with LF sources.
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.ino   text eol=lf
+*.h     text eol=lf
+*.cpp   text eol=lf
+*.py    text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.iss   text eol=lf
+*.ps1   text eol=crlf
+
+# Binary assets must never be touched.
+*.png   binary
+*.ico   binary
+*.icns  binary
+*.jpg   binary
+*.zip   binary
+*.exe   binary

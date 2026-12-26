@@ -23,6 +23,8 @@ class MacOSImportTests(unittest.TestCase):
     def test_imports_when_frameworks_are_missing(self):
         root = Path(__file__).resolve().parent.parent
         script = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(root)!r})\n"
             "import ctypes.util\n"
             "ctypes.util.find_library = lambda name: None\n"
             "import app.controller.macos as m\n"
@@ -31,6 +33,8 @@ class MacOSImportTests(unittest.TestCase):
             "assert m.REPORT_LENGTH == 4\n"
             "print('ok')\n"
         )
+        # The path is injected in the script rather than through cwd or
+        # PYTHONPATH: an embedded interpreter with a ._pth file honours neither.
         result = subprocess.run(
             [sys.executable, "-c", script],
             cwd=root,

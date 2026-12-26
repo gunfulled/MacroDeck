@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -19,6 +20,16 @@ from PySide6.QtWidgets import (
 
 from ..communication.serial_link import list_ports
 from .widgets import Card
+
+BACKEND_HINT = {
+    "win32": (
+        "Windows needs HIDMaestro installed, pythonnet, and HIDMaestro.Core.dll "
+        "on the path or in MACRODECK_HIDMAESTRO_DLL. Without them the deck still "
+        "enumerates as a HID gamepad; only the on-screen test grid is unavailable."
+    ),
+    "darwin": "macOS uses the built-in IOHIDUserDevice backend; nothing to install.",
+}
+DEFAULT_BACKEND_HINT = "No virtual controller backend exists for this platform."
 
 
 class SettingsPage(QWidget):
@@ -86,6 +97,30 @@ class SettingsPage(QWidget):
 
         layout.addWidget(serial_card)
 
+        controller_card = Card()
+        controller_layout = QVBoxLayout(controller_card)
+        controller_layout.setContentsMargins(18, 18, 18, 18)
+        controller_layout.setSpacing(10)
+
+        controller_title = QLabel("CONTROLLER")
+        controller_title.setObjectName("SectionTitle")
+        controller_layout.addWidget(controller_title)
+
+        self.backend_label = QLabel("unknown")
+        self.backend_label.setObjectName("Hint")
+        self.backend_label.setWordWrap(True)
+        self.backend_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        controller_layout.addWidget(self.backend_label)
+
+        hint = QLabel(BACKEND_HINT.get(sys.platform, DEFAULT_BACKEND_HINT))
+        hint.setObjectName("Hint")
+        hint.setWordWrap(True)
+        controller_layout.addWidget(hint)
+
+        layout.addWidget(controller_card)
+
         info_card = Card()
         info_layout = QVBoxLayout(info_card)
         info_layout.setContentsMargins(18, 18, 18, 18)
@@ -103,11 +138,6 @@ class SettingsPage(QWidget):
         path_label.setObjectName("Hint")
         path_label.setWordWrap(True)
         grid.addWidget(path_label, 0, 1)
-        grid.addWidget(QLabel("Virtual controller"), 1, 0)
-        self.backend_label = QLabel("unknown")
-        self.backend_label.setObjectName("Hint")
-        self.backend_label.setWordWrap(True)
-        grid.addWidget(self.backend_label, 1, 1)
         grid.setColumnStretch(1, 1)
         info_layout.addLayout(grid)
 
