@@ -30,6 +30,10 @@ ARDUINO_VIDS = {0x2341, 0x2A03, 0x1A86, 0x0403, 0x10C4, 0x1B4F, 0x239A, 0x03EB}
 PROBE_TIMEOUT = 3.0
 HEARTBEAT_INTERVAL_MS = 2000
 SILENCE_TIMEOUT = 6.0
+# A port just closed by probe_port() can still be held by the OS for a moment,
+# so opening it again is retried a few times before the link is given up.
+OPEN_ATTEMPTS = 6
+OPEN_RETRY_DELAY = 0.25
 
 
 @dataclass(frozen=True)
@@ -115,10 +119,23 @@ class _SerialWorker(QThread):
     def run(self) -> None:
         decoder = LineDecoder()
 
-        try:
-            port = serial.Serial(self.device, self.baud, timeout=0.05, write_timeout=0.5)
-        except (serial.SerialException, OSError, ValueError) as error:
-            self.closed.emit(f"could not open {self.device}: {error}")
+        # Opening immediately after probe_port() closed the same handle can fail
+        # with PermissionError on Windows, because the previous handle is not
+        # released yet. Retry briefly instead of dropping the link for good.
+        port = None
+        last_error: Exception | None = None
+        for attempt in range(OPEN_ATTEMPTS):
+            try:
+                port = serial.Serial(self.device, self.baud, timeout=0.05, write_timeout=0.5)
+                break
+            except (serial.SerialException, OSError, ValueError) as error:
+                last_error = error
+                if self._stop or attempt == OPEN_ATTEMPTS - 1:
+                    break
+                time.sleep(OPEN_RETRY_DELAY)
+
+        if port is None:
+            self.closed.emit(f"could not open {self.device}: {last_error}")
             return
 
         self.opened.emit(self.device)
