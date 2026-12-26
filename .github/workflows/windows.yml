@@ -29,6 +29,10 @@ jobs:
     defaults:
       run:
         working-directory: desktop
+    # The secrets context is not available in a step-level if:, so it is read
+    # once here and the steps test the resulting string instead.
+    env:
+      SIGNING_ENABLED: ${{ secrets.AZURE_CLIENT_ID != '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +65,7 @@ jobs:
       # Signing is optional: it runs only when the Trusted Signing secrets are
       # configured, so forks and pull requests still build unsigned.
       - name: Azure login
-        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        if: env.SIGNING_ENABLED == 'true'
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -69,7 +73,7 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Install Trusted Signing client tools
-        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           $url = "https://www.nuget.org/api/v2/package/Microsoft.Trusted.Signing.Client"
@@ -83,7 +87,7 @@ jobs:
           "SIGNING_DLIB=$($dll.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Sign exe
-        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           & powershell -NoProfile -ExecutionPolicy Bypass -File packaging\sign_windows.ps1 `
@@ -114,7 +118,7 @@ jobs:
           Write-Host "built $setup"
 
       - name: Sign installer
-        if: ${{ secrets.AZURE_CLIENT_ID != '' }}
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           $appVersion = (Get-Content "..\VERSION" -Raw).Trim()
