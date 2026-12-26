@@ -87,17 +87,42 @@ case "$target" in
     upload)
         compile_board arduino:renesas_uno:unor4wifi "$PWD/build"
 
-        PORT="${PORT:-}"
+        # The 1200-bps touch reset makes the board re-enumerate on a different
+        # port, so a port captured before the upload can be gone by the time the
+        # write starts. Retry once on the freshly detected port.
+        detect_port() {
+            "$CLI" board list 2>/dev/null | awk '/renesas_uno|unor4/ {print $1; exit}'
+        }
+
+        PORT="${PORT:-$(detect_port)}"
         if [ -z "$PORT" ]; then
-            PORT="$("$CLI" board list 2>/dev/null | awk '/renesas_uno|unor4/ {print $1; exit}')"
-        fi
-        if [ -z "$PORT" ]; then
-            echo "no R4 port found; set PORT=/dev/cu.usbmodemXXXX" >&2
+            echo "no R4 port found; set PORT=COM3" >&2
             exit 1
         fi
+
         echo "==> uploading to $PORT"
-        "$CLI" upload -p "$PORT" --fqbn arduino:renesas_uno:unor4wifi \
-            --input-dir "$PWD/build" "$PWD"
+        # Each 1200-bps touch reset can move the board to a new port, so retry a
+        # few times, re-detecting the port before every attempt.
+        attempt=1
+        while :; do
+            if "$CLI" upload -p "$PORT" --fqbn arduino:renesas_uno:unor4wifi \
+                    --input-dir "$PWD/build" "$PWD"; then
+                break
+            fi
+            if [ "$attempt" -ge 3 ]; then
+                echo "upload failed after $attempt attempts" >&2
+                exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep 2
+            NEXT="$(detect_port)"
+            if [ -z "$NEXT" ]; then
+                echo "no R4 port found after failed upload; set PORT=COM3" >&2
+                exit 1
+            fi
+            echo "==> retry $attempt on $NEXT"
+            PORT="$NEXT"
+        done
         ;;
     *)
         echo "usage: $0 [wifi|minima|both|check|upload]" >&2
