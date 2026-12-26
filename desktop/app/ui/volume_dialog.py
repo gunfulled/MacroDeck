@@ -156,11 +156,13 @@ class VolumeDialog(QDialog):
         self.note = QLabel()
         self.note.setObjectName("Hint")
         self.note.setWordWrap(True)
+        self._base_note = ""
         if not per_app_supported():
-            self.note.setText(
+            self._base_note = (
                 "Per-app volume is not available on macOS without a virtual audio "
                 "driver, so this controls master, output and input devices."
             )
+            self.note.setText(self._base_note)
         layout.addWidget(self.note)
 
         footer = QHBoxLayout()
@@ -191,6 +193,7 @@ class VolumeDialog(QDialog):
         target = self._current_target()
         if not target:
             self.slider.setEnabled(False)
+            self.note.setText(self._base_note)
             return
 
         self.slider.setEnabled(True)
@@ -199,6 +202,8 @@ class VolumeDialog(QDialog):
             self.slider.set_value(0)
             self.note.setText(f"{target} does not report a volume level.")
             return
+        # Clear a warning left by a previously selected target.
+        self.note.setText(self._base_note)
         self.slider.set_value(level)
 
     def _apply(self, value: int) -> None:

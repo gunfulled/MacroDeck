@@ -828,18 +828,43 @@ void drawSlider() {
   drawSliderValue();
 }
 
+// Repaint only the column the slider covered, so dismissing it does not
+// flash the whole panel. drawButton refuses to paint a column owned by an
+// open slider, so sliderOpen must already be false when this runs.
+void redrawSliderColumn(int8_t id) {
+  if (!displayOk || id < 0) return;
+
+  uint8_t column = (id % BUTTONS_PER_PAGE) % 2;
+
+  int x, y;
+  getButtonPosition(column, x, y);
+
+  tft.fillRect(x, GRID_Y, BUTTON_W, FOOTER_Y - GRID_Y, 0x0000);
+
+  uint8_t first = currentPage * BUTTONS_PER_PAGE;
+
+  for (uint8_t row = 0; row < BUTTONS_PER_PAGE / 2; row++) {
+    uint8_t index = row * 2 + column;
+    drawnValid[index] = false;
+    drawButton(first + index, true);
+  }
+}
+
 void closeSlider() {
   if (!sliderOpen) return;
 
-  if (sliderButton >= 0) {
-    volumes.level[sliderButton] = sliderValue;
+  int8_t closed = sliderButton;
+
+  if (closed >= 0) {
+    volumes.level[closed] = sliderValue;
     saveVolumes();
   }
 
   sliderOpen = false;
   sliderButton = -1;
   sliderArmed = false;
-  drawPage();
+
+  redrawSliderColumn(closed);
 }
 
 void openSlider(uint8_t id) {
@@ -865,10 +890,14 @@ void openSlider(uint8_t id) {
 bool handleSliderTouch(int x, int y) {
   if (!sliderOpen) return false;
 
-  // A tap anywhere outside the slider closes it and is consumed, so the
-  // buttons underneath do not also fire.
-  if (x < sliderX || x >= sliderX + sliderW ||
-      y < sliderY || y >= sliderY + sliderH) {
+  // A tap outside dismisses the slider and is consumed, so the buttons
+  // underneath do not also fire. Once the finger is dragging, leaving the
+  // panel clamps the level instead of closing, so sliding to 0% or 100%
+  // does not dismiss the slider mid-gesture.
+  bool inside = (x >= sliderX && x < sliderX + sliderW &&
+                 y >= sliderY && y < sliderY + sliderH);
+
+  if (!inside && !sliderArmed) {
     closeSlider();
     return true;
   }
