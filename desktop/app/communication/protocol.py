@@ -231,27 +231,29 @@ def encode_set(
 
     line = f"SET|{button_id}|{safe_label}|{safe_colour}"
 
-    # Icon fields are appended only when present, so older firmware that
-    # expects exactly three fields keeps working unchanged.
-    if icon or icon_code:
+    # Fields are positional: id, label, colour, icon, icon_code, text_colour,
+    # action. Each placeholder is added at most once, so the action always lands
+    # in field 7 where the firmware reads it. Adding the icon placeholder twice
+    # pushed the action into field 9, which the firmware's 7-field split drops.
+    has_icon = bool(icon or icon_code)
+
+    if has_icon:
         safe_icon = sanitise_icon(icon)
         line += f"|{safe_icon}|{max(0, min(255, int(icon_code)))}"
+    elif text_colour or action:
+        line += "||0"
 
-    # Text colour is a sixth field, appended only when set, so firmware that
-    # knows nothing about it keeps parsing the line unchanged.
     if text_colour:
         safe_text = text_colour.lstrip("#").upper()
         if len(safe_text) == 6 and all(c in "0123456789ABCDEF" for c in safe_text):
-            if not (icon or icon_code):
-                line += "||0"
             line += f"|{safe_text}"
-
-    # Action is a seventh field: 1 tells the panel to show its own slider.
-    if action:
-        if not (icon or icon_code):
-            line += "||0"
-        if not text_colour:
+        elif action:
             line += "|"
+    elif action:
+        line += "|"
+
+    # Action is the seventh field: 1 tells the panel to show its own slider.
+    if action:
         line += f"|{1 if action == 'volume' else 0}"
 
     return line

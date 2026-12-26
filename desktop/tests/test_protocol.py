@@ -122,6 +122,31 @@ class EncodeTests(unittest.TestCase):
     def test_encoded_lines_fit_protocol_limit(self):
         self.assertLessEqual(len(encode_set(24, "B" * 12, "FFFFFF")), 96)
 
+    def test_action_lands_in_the_seventh_field(self):
+        # The firmware splits SET into exactly 7 fields and reads the action from
+        # field 7. A text colour plus an action used to emit 9 fields, pushing the
+        # action out of range so the panel never opened its slider.
+        line = encode_set(6, "VOLUME", "FFFFFF", "", 0, "000000", "volume")
+        fields = line.split("|")
+        self.assertEqual(len(fields), 8, line)  # "SET" plus 7 fields
+        self.assertEqual(fields[7], "1", line)
+
+    def test_action_without_text_colour_keeps_seven_fields(self):
+        line = encode_set(5, "MUTE", "315A86", "", 0, "", "controller")
+        fields = line.split("|")
+        self.assertEqual(len(fields), 8, line)
+        self.assertEqual(fields[7], "0", line)
+
+    def test_action_with_icon_keeps_seven_fields(self):
+        line = encode_set(6, "VOL", "FFFFFF", "\U0001F50A", 1, "000000", "volume")
+        fields = line.split("|")
+        self.assertEqual(len(fields), 8, line)
+        self.assertEqual(fields[7], "1", line)
+
+    def test_plain_button_stays_three_fields(self):
+        # Firmware that predates icons and actions must keep parsing this.
+        self.assertEqual(encode_set(1, "A", "112233"), "SET|1|A|112233")
+
 
 if __name__ == "__main__":
     unittest.main()

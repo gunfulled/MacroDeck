@@ -33,6 +33,11 @@ REASON = (
 
 def _load_core():
     """Import HIDMaestro.Core through pythonnet. Raises GamepadUnavailable."""
+    # HIDMaestro.Core targets .NET 8. pythonnet defaults to .NET Framework, which
+    # cannot load it: every type fails with a ValueTuple/System.Runtime mismatch.
+    # The runtime is chosen when clr is first imported, so set it beforehand.
+    os.environ.setdefault("PYTHONNET_RUNTIME", "coreclr")
+
     try:
         import clr  # type: ignore[import-not-found]
     except ImportError as error:
@@ -54,7 +59,7 @@ def _load_core():
             ) from error
 
     try:
-        from HIDMaestro.Core import HidDescriptorBuilder, HMProfileBuilder  # type: ignore
+        from HIDMaestro import HidDescriptorBuilder, HMProfileBuilder  # type: ignore
     except ImportError as error:
         raise GamepadUnavailable(
             f"HIDMaestro.Core loaded but its builder types were not found ({error})"
@@ -65,7 +70,7 @@ def _load_core():
 
 def _find_context():
     """Locate the HIDMaestro context type. The SDK names it differently by build."""
-    import HIDMaestro.Core as core  # type: ignore[import-not-found]
+    import HIDMaestro as core  # type: ignore[import-not-found]
 
     for name in ("HIDMaestroContext", "HMContext", "Context", "HIDMaestro"):
         candidate = getattr(core, name, None)
